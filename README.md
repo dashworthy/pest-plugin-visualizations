@@ -79,7 +79,7 @@ it('names its columns, chips and default sorts', function () {
 
 #### Data assertions
 
-Use `usingFilterSets()` and `usingSorts()` to configure the query context before asserting on results. Each call replaces the previous context.
+Use `usingFilterSets()` and `usingSorts()` to configure the query context before asserting on results. Each call starts a new context: its filter sets and sorts, every row, and no default sorts. `usingDefaultSorts()` and `usingPage()` change the current context, so call them after.
 
 ```php
 use Dashworthy\Visualizations\Builders\FilterBuilder;
@@ -117,12 +117,43 @@ it('sorts results correctly', function () {
 |---|---|
 | `usingFilterSets(Closure $configure)` | Configure filter context for subsequent data assertions |
 | `usingSorts(Closure $configure)` | Configure sort context for subsequent data assertions |
+| `usingDefaultSorts()` | Sort by the grid's own default sorts, as declared, as its page does with its first data request. Keeps the context's filter sets |
+| `usingPage(int $page, int $perPage)` | See only the rows of one page, as the data endpoint pages them |
+| `usingDataEndpoint()` | Read the rows from the grid's data endpoint instead of running its query in the test (see below) |
 | `assertRowCount(int $expected)` | Assert the number of rows returned |
 | `assertNoResults()` | Assert the query returns no rows |
-| `assertRowMatches(array $expected)` | Assert at least one row matches all given key/value pairs |
+| `assertRowMatches(array $expected)` | Assert at least one row matches all given key/value pairs, compared loosely as `toMatchArray()` compares |
 | `assertRowMissing(array $expected)` | Assert no row matches all given key/value pairs |
+| `assertColumnValues(string $field, array $values)` | Assert the column's values across the rows are exactly these, in row order, compared strictly as `toBe()` compares (a `null` is not `''`, a `0` is not `null`) |
 
 The row assertions see each row as the data endpoint returns it: the grid's hydrated columns are filled after the statement runs, so a column declared with a hydrator can be matched like any other column. `assertRowCount()` and `assertNoResults()` count the statement's rows and do not hydrate.
+
+```php
+it('lists the newest first, each person once across pages', function () {
+    $ids = User::query()->orderByDesc('created_at')->orderByDesc('id')->pluck('id')->all();
+
+    $grid = dataGrid(PersonDataGrid::class)->usingDefaultSorts();
+
+    foreach ([1, 2, 3] as $page) {
+        $grid->usingPage($page, 25)->assertColumnValues('Id', array_slice($ids, ($page - 1) * 25, 25));
+    }
+});
+```
+
+##### Through the data endpoint
+
+By default the data assertions run the grid's query in the test. A query that reads the request, such as the project a `projects/{project}` route binds or the signed-in user, can only run inside a request to the grid's route. `usingDataEndpoint()` makes every data assertion post the current filter sets, sorts and page to the data endpoint, with `actingAs()`, `withSession()` and `withRouteParameters()` (see [Endpoints](#endpoints)), and read the rows it returns. Each request must answer 200, and the rows have the types the page gets from JSON. Without `usingPage()`, the endpoint's own page size applies, and `assertRowCount()` counts the rows of that page.
+
+```php
+it('lists only the members of the project in the route', function () {
+    dataGrid(MemberDataGrid::class)
+        ->actingAs($manager)
+        ->withRouteParameters(['project' => 'acme-api'])
+        ->usingDataEndpoint()
+        ->usingDefaultSorts()
+        ->assertColumnValues('Name', ['Dana', 'Sam']);
+});
+```
 
 ---
 
