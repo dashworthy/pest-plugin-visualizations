@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "b84ea03d4b456d7cbc5896e790a36c68",
+    "content-hash": "be54b5a553e42123209a4034f5fd146d",
     "packages": [
         {
             "name": "brianium/paratest",
@@ -242,21 +242,20 @@
             "source": {
                 "type": "git",
                 "url": "https://github.com/dashworthy/visualizations.git",
-                "reference": "9dd990c2083bb01b3dca8a6c9487ec53af5ecc4d"
+                "reference": "348c1e18179c26f1ae6563c6bdd7262945c7fef4"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/dashworthy/visualizations/zipball/9dd990c2083bb01b3dca8a6c9487ec53af5ecc4d",
-                "reference": "9dd990c2083bb01b3dca8a6c9487ec53af5ecc4d",
+                "url": "https://api.github.com/repos/dashworthy/visualizations/zipball/348c1e18179c26f1ae6563c6bdd7262945c7fef4",
+                "reference": "348c1e18179c26f1ae6563c6bdd7262945c7fef4",
                 "shasum": ""
             },
             "require": {
-                "illuminate/contracts": "^13.0",
-                "php": "^8.4",
+                "illuminate/contracts": "^11.0||^12.0||^13.0",
+                "php": "^8.3",
                 "spatie/laravel-package-tools": "^1.16"
             },
             "require-dev": {
-                "dashworthy/pest-plugin-arch-rails": "^0.1",
                 "larastan/larastan": "^3.0",
                 "laravel/pint": "^1.14",
                 "nunomaduro/collision": "^8.8",
@@ -312,8 +311,7 @@
                     "type": "github"
                 }
             ],
-            "time": "2026-12-22T15:08:35+00:00",
-            "published-time": "2026-12-22T15:08:41+00:00"
+            "time": "2026-10-02T15:09:10+00:00"
         },
         {
             "name": "dflydev/dot-access-data",
@@ -3434,16 +3432,16 @@
         },
         {
             "name": "pestphp/pest-plugin-profanity",
-            "version": "v5.0.2",
+            "version": "v5.0.3",
             "source": {
                 "type": "git",
                 "url": "https://github.com/pestphp/pest-plugin-profanity.git",
-                "reference": "7bf87b2bf4a7a5994e094ddb9810990d38635727"
+                "reference": "e9fbfa7b719966ccce38d752fd48a61fd71da81b"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/pestphp/pest-plugin-profanity/zipball/7bf87b2bf4a7a5994e094ddb9810990d38635727",
-                "reference": "7bf87b2bf4a7a5994e094ddb9810990d38635727",
+                "url": "https://api.github.com/repos/pestphp/pest-plugin-profanity/zipball/e9fbfa7b719966ccce38d752fd48a61fd71da81b",
+                "reference": "e9fbfa7b719966ccce38d752fd48a61fd71da81b",
                 "shasum": ""
             },
             "require": {
@@ -3488,10 +3486,10 @@
                 "unit"
             ],
             "support": {
-                "source": "https://github.com/pestphp/pest-plugin-profanity/tree/v5.0.2"
+                "source": "https://github.com/pestphp/pest-plugin-profanity/tree/v5.0.3"
             },
-            "time": "2026-11-28T17:40:02+00:00",
-            "published-time": "2026-12-06T18:27:13+00:00"
+            "time": "2026-12-22T16:16:09+00:00",
+            "published-time": "2026-12-23T14:38:26+00:00"
         },
         {
             "name": "phar-io/manifest",
@@ -6083,16 +6081,16 @@
         },
         {
             "name": "spatie/laravel-package-tools",
-            "version": "1.93.3",
+            "version": "1.93.1",
             "source": {
                 "type": "git",
                 "url": "https://github.com/spatie/laravel-package-tools.git",
-                "reference": "7aeef26bd8d4909bec744dbf47aee7d1395588c1"
+                "reference": "d5552849801f2642aea710557463234b59ef65eb"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/spatie/laravel-package-tools/zipball/7aeef26bd8d4909bec744dbf47aee7d1395588c1",
-                "reference": "7aeef26bd8d4909bec744dbf47aee7d1395588c1",
+                "url": "https://api.github.com/repos/spatie/laravel-package-tools/zipball/d5552849801f2642aea710557463234b59ef65eb",
+                "reference": "d5552849801f2642aea710557463234b59ef65eb",
                 "shasum": ""
             },
             "require": {
@@ -6132,7 +6130,7 @@
             ],
             "support": {
                 "issues": "https://github.com/spatie/laravel-package-tools/issues",
-                "source": "https://github.com/spatie/laravel-package-tools/tree/1.93.3"
+                "source": "https://github.com/spatie/laravel-package-tools/tree/1.93.1"
             },
             "funding": [
                 {
@@ -6140,8 +6138,7 @@
                     "type": "github"
                 }
             ],
-            "time": "2026-09-28T07:16:50+00:00",
-            "published-time": "2026-09-28T07:17:01+00:00"
+            "time": "2026-05-19T14:06:37+00:00"
         },
         {
             "name": "staabm/side-effects-detector",
@@ -10829,7 +10826,7 @@
     "prefer-stable": true,
     "prefer-lowest": false,
     "platform": {
-        "php": "^8.4"
+        "php": "^8.3"
     },
     "platform-dev": {},
     "plugin-api-version": "2.11.0"
