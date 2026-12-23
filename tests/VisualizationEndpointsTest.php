@@ -5,6 +5,7 @@ declare(strict_types=1);
 use Dashworthy\PestPluginVisualizations\Tests\Fixtures\DataGrids\UserDataGrid;
 use Dashworthy\PestPluginVisualizations\Tests\Fixtures\Middleware\RefusesWithStatus;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Routing\Exceptions\UrlGenerationException;
 use Illuminate\Support\Facades\Route;
 use PHPUnit\Framework\ExpectationFailedException;
 
@@ -24,6 +25,20 @@ function registerUserDataGridRoutes(?string $middleware = null): void
     $middleware === null
         ? $register()
         : Route::middleware($middleware)->group($register);
+
+    Route::getRoutes()->refreshNameLookups();
+}
+
+/**
+ * Register the fixture grid's endpoints inside a named group with a route parameter, as an application scopes a grid
+ * to a parent resource: teams/{team}/grids/users/…, named teams.grids.users.….
+ */
+function registerTeamUserDataGridRoutes(?string $middleware = null): void
+{
+    Route::prefix('teams/{team}')
+        ->name('teams.')
+        ->middleware($middleware === null ? [] : [$middleware])
+        ->group(fn () => Route::dataGrid(UserDataGrid::class));
 
     Route::getRoutes()->refreshNameLookups();
 }
@@ -80,4 +95,42 @@ it('asserts both endpoints refuse a guest', function (): void {
 it('fails the permission assertion for a visualization that declares none', function (): void {
     expect(fn () => dataGrid(UserDataGrid::class)->assertDeclaresPermission())
         ->toThrow(ExpectationFailedException::class);
+});
+
+/*
+ | A grid registered inside Route::name('teams.')->group() is named with the
+ | group's prefix, so the tester finds the routes registered for the class's
+ | own handlers rather than deriving a name the group has changed.
+ */
+it('finds the endpoints of a grid registered in a named route group', function (): void {
+    registerTeamUserDataGridRoutes();
+
+    $tester = dataGrid(UserDataGrid::class);
+
+    expect($tester->schemaRouteName())->toBe('teams.grids.users.schema')
+        ->and($tester->dataRouteName())->toBe('teams.grids.users.data');
+});
+
+it('asserts the endpoints of a grid whose routes take parameters', function (): void {
+    registerTeamUserDataGridRoutes();
+
+    dataGrid(UserDataGrid::class)
+        ->withRouteParameters(['team' => 'acme'])
+        ->assertEndpointsServed();
+});
+
+it('asserts endpoints with route parameters are forbidden and refuse guests when the route stack refuses', function (): void {
+    registerTeamUserDataGridRoutes(RefusesWithStatus::class.':403');
+
+    dataGrid(UserDataGrid::class)
+        ->withRouteParameters(['team' => 'acme'])
+        ->assertEndpointsForbidden()
+        ->assertEndpointsRefuseGuests();
+});
+
+it('fails when a route parameter the endpoints need is not given', function (): void {
+    registerTeamUserDataGridRoutes();
+
+    expect(fn () => dataGrid(UserDataGrid::class)->assertSchemaServed())
+        ->toThrow(UrlGenerationException::class);
 });

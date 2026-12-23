@@ -230,6 +230,42 @@ it('filters the aggregate via floating filter', function () {
 | `assertAggregateEquals(mixed $expected)` | Assert the aggregate value equals the expected value |
 | `assertAggregateNull()` | Assert the aggregate value is null |
 
+---
+
+### Endpoints
+
+Every tester also asserts the two routes its visualization is served over: `.schema` and `.data`, as `Route::dataGrid()`, `Route::chart()` and `Route::metric()` register them. No route name is passed in. The tester finds the routes registered for the class, so a visualization registered inside a named route group is found under the group's name.
+
+```php
+use function Dashworthy\PestPluginVisualizations\dataGrid;
+
+// Route::prefix('projects/{project}')->name('projects.')->group(fn () => Route::dataGrid(MemberDataGrid::class));
+
+it('serves the members grid to the project\'s members only', function () {
+    dataGrid(MemberDataGrid::class)
+        ->actingAs($member)
+        ->withRouteParameters(['project' => $project])
+        ->assertEndpointsServed()
+        ->actingAs($outsider)
+        ->assertEndpointsForbidden()
+        ->assertEndpointsRefuseGuests();
+});
+```
+
+| Method | Description |
+|---|---|
+| `actingAs(Authenticatable $user, ?string $guard = null)` | Authenticate the requests the tester makes |
+| `withSession(array $session)` | Session state the endpoints' middleware reads |
+| `asGuest()` | Drop the actor, so the requests are a guest's |
+| `withRouteParameters(array $parameters)` | Parameters the endpoints' routes take, passed to `route()` for every request, such as `['project' => $project]` for a grid registered in `Route::prefix('projects/{project}')` |
+| `schemaRouteName()` / `dataRouteName()` | The endpoints' route names: the names of the routes registered for the class, or `getRouteName().'.schema'` and `'.data'` when it is not registered |
+| `assertSchemaServed()` | Assert the schema endpoint answers 200 for this visualization |
+| `assertDataServed(array $payload = ['per_page' => 50, 'page' => 1])` | Assert the data endpoint answers 200 with a paginated payload |
+| `assertEndpointsServed()` | Assert both of the above |
+| `assertSchemaForbidden()` / `assertDataForbidden()` / `assertEndpointsForbidden()` | Assert the endpoints answer 403 |
+| `assertEndpointsRefuseGuests()` | Assert neither endpoint answers a guest with 200 |
+| `assertDeclaresPermission(?string $permission = null)` | Assert the visualization declares the permission its endpoints authorise with |
+
 ## Testing
 
 ```bash

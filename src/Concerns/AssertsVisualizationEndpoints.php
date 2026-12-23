@@ -8,6 +8,7 @@ use Dashworthy\Visualizations\Contracts\VisualizationContract;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Foundation\Testing\TestCase;
 use Illuminate\Http\Response;
+use Illuminate\Support\Facades\Route;
 use Illuminate\Testing\TestResponse;
 
 /**
@@ -21,7 +22,10 @@ use Illuminate\Testing\TestResponse;
  * every visualization at $visualization->getRouteName().'.schema' and '.data',
  * so the tester derives both from the class under test — a renamed or
  * unregistered visualization fails here rather than silently testing a route
- * that no longer matches the class.
+ * that no longer matches the class. Inside a named route group the group's
+ * prefix comes first, so the name is read from the route registered for the
+ * class's own handler, and the group's parameters are given with
+ * withRouteParameters().
  */
 trait AssertsVisualizationEndpoints
 {
@@ -31,6 +35,9 @@ trait AssertsVisualizationEndpoints
 
     /** @var array<string, mixed> */
     private array $endpointSession = [];
+
+    /** @var array<array-key, mixed> */
+    private array $routeParameters = [];
 
     /**
      * The visualization under test. Each tester holds it under its own name.
@@ -66,6 +73,21 @@ trait AssertsVisualizationEndpoints
     }
 
     /**
+     * The parameters the endpoints' routes take, for a visualization registered
+     * inside a group such as Route::prefix('projects/{project}'). Each request
+     * this tester makes passes them to route(), so a slug or a model works as
+     * it does there. They replace any given before.
+     *
+     * @param  array<array-key, mixed>  $parameters
+     */
+    public function withRouteParameters(array $parameters): static
+    {
+        $this->routeParameters = $parameters;
+
+        return $this;
+    }
+
+    /**
      * Drop the authenticated actor, so subsequent assertions run as a guest.
      */
     public function asGuest(): static
@@ -79,12 +101,12 @@ trait AssertsVisualizationEndpoints
 
     public function schemaRouteName(): string
     {
-        return $this->visualization()->getRouteName().'.schema';
+        return $this->registeredRouteName('handleSchema') ?? $this->visualization()->getRouteName().'.schema';
     }
 
     public function dataRouteName(): string
     {
-        return $this->visualization()->getRouteName().'.data';
+        return $this->registeredRouteName('handleData') ?? $this->visualization()->getRouteName().'.data';
     }
 
     /**
@@ -223,6 +245,20 @@ trait AssertsVisualizationEndpoints
         }
 
         /** @var TestResponse<Response> */
-        return $pending->post(route($route), $payload);
+        return $pending->post(route($route, $this->routeParameters), $payload);
+    }
+
+    /**
+     * The name of the route registered for one of the visualization's handlers.
+     *
+     * Route::dataGrid(), chart() and metric() name each route from the class,
+     * but a group such as Route::name('projects.')->group() puts its prefix
+     * first. The route registered for the class's own handler has the name it
+     * really has. Null when the class is not registered, so the derived name
+     * then fails as a route that does not exist.
+     */
+    private function registeredRouteName(string $handler): ?string
+    {
+        return Route::getRoutes()->getByAction($this->visualization()::class.'@'.$handler)?->getName();
     }
 }
