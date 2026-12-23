@@ -13,12 +13,15 @@ use Dashworthy\Visualizations\Data\SortData;
 use Dashworthy\Visualizations\Data\VisualizationData;
 use Dashworthy\Visualizations\DataGrids\Abstracts\Column;
 use Dashworthy\Visualizations\DataGrids\Abstracts\DataGrid;
+use Dashworthy\Visualizations\Enums\FilterOperator;
+use Dashworthy\Visualizations\Enums\FilterSetOperator;
 use Dashworthy\Visualizations\Enums\SortOperator;
 use Dashworthy\Visualizations\Query\GenerateVisualizationQuery;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use PHPUnit\Framework\Assert;
+use PHPUnit\Framework\AssertionFailedError;
 
 final class DataGridTester
 {
@@ -338,6 +341,44 @@ final class DataGridTester
             ->all();
 
         expect($actual)->toBe($values, "The values of column [{$field}], in row order, differ.");
+
+        return $this;
+    }
+
+    /**
+     * Every filter the grid takes answers: for each column and floating filter, and each FilterOperator, the data
+     * endpoint is posted that one filter and must answer 200.
+     *
+     * The page offers a filter by its field and operator alone, so a column whose SQL breaks under one operator, or an
+     * operator the application cannot handle, is found here rather than by a user. in and notIn are sent $listValue,
+     * by default a null and $value, because a null in the list matches the rows with no value and has its own SQL.
+     *
+     * @param  list<mixed>|null  $listValue
+     */
+    public function assertFiltersServed(mixed $value = '1', ?array $listValue = null): static
+    {
+        $listValue ??= [null, $value];
+
+        foreach ($this->dataGrid->getVisualizables() as $visualizable) {
+            foreach (FilterOperator::cases() as $operator) {
+                $response = $this->postToEndpoint($this->dataRouteName(), [
+                    'filter_sets' => [[
+                        'filter_set_operator' => FilterSetOperator::AND->value,
+                        'filters' => [[
+                            'field' => $visualizable->getField(),
+                            'filter_operator' => $operator->value,
+                            'value' => in_array($operator, [FilterOperator::IN, FilterOperator::NOT_IN], true) ? $listValue : $value,
+                        ]],
+                    ]],
+                ]);
+
+                try {
+                    $response->assertOk();
+                } catch (AssertionFailedError $failure) {
+                    Assert::fail("Filtering [{$visualizable->getField()}] with [{$operator->value}]: {$failure->getMessage()}");
+                }
+            }
+        }
 
         return $this;
     }

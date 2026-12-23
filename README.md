@@ -311,6 +311,7 @@ it('serves the members grid to the project\'s members only', function () {
 | `assertSchemaForbidden()` / `assertDataForbidden()` / `assertEndpointsForbidden()` | Assert the endpoints answer 403 |
 | `assertEndpointsRefuseGuests()` | Assert neither endpoint answers a guest with 200 |
 | `assertDeclaresPermission(?string $permission = null)` | Assert the visualization declares the permission its endpoints authorise with |
+| `assertFiltersServed(mixed $value = '1', ?array $listValue = null)` | DataGrid only. Assert the data endpoint answers 200 to each `FilterOperator` on each column and floating filter. `in` and `notIn` are sent `$listValue`, by default `[null, $value]`. A failure names the field and the operator |
 
 ## Testing
 
