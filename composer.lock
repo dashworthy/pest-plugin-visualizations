@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "be54b5a553e42123209a4034f5fd146d",
+    "content-hash": "1e0167de4abff5156a3b6979602c3a66",
     "packages": [
         {
             "name": "brianium/paratest",
@@ -238,24 +238,25 @@
         },
         {
             "name": "dashworthy/visualizations",
-            "version": "1.x-dev",
+            "version": "1.0.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/dashworthy/visualizations.git",
-                "reference": "348c1e18179c26f1ae6563c6bdd7262945c7fef4"
+                "reference": "0009e2577f30294303131b0eb0aa3925c079d003"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/dashworthy/visualizations/zipball/348c1e18179c26f1ae6563c6bdd7262945c7fef4",
-                "reference": "348c1e18179c26f1ae6563c6bdd7262945c7fef4",
+                "url": "https://api.github.com/repos/dashworthy/visualizations/zipball/0009e2577f30294303131b0eb0aa3925c079d003",
+                "reference": "0009e2577f30294303131b0eb0aa3925c079d003",
                 "shasum": ""
             },
             "require": {
-                "illuminate/contracts": "^11.0||^12.0||^13.0",
-                "php": "^8.3",
+                "illuminate/contracts": "^13.0",
+                "php": "^8.4",
                 "spatie/laravel-package-tools": "^1.16"
             },
             "require-dev": {
+                "dashworthy/pest-plugin-arch-rails": "^0.1",
                 "larastan/larastan": "^3.0",
                 "laravel/pint": "^1.14",
                 "nunomaduro/collision": "^8.8",
@@ -303,7 +304,7 @@
             ],
             "support": {
                 "issues": "https://github.com/dashworthy/visualizations/issues",
-                "source": "https://github.com/dashworthy/visualizations/tree/1.x"
+                "source": "https://github.com/dashworthy/visualizations/tree/1.0.0"
             },
             "funding": [
                 {
@@ -311,7 +312,8 @@
                     "type": "github"
                 }
             ],
-            "time": "2026-10-02T15:09:10+00:00"
+            "time": "2026-12-23T18:21:39+00:00",
+            "published-time": "2026-12-23T18:23:57+00:00"
         },
         {
             "name": "dflydev/dot-access-data",
@@ -10826,7 +10828,7 @@
     "prefer-stable": true,
     "prefer-lowest": false,
     "platform": {
-        "php": "^8.3"
+        "php": "^8.4"
     },
     "platform-dev": {},
     "plugin-api-version": "2.11.0"
