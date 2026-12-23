@@ -61,6 +61,21 @@ it('has the expected schema', function () {
 | `assertColumnIsHydrated(string $field)` | Assert the column was declared with a hydrator in place of SQL, so it is filled after the page is fetched |
 | `assertHasFloatingFilter(string $field)` | Assert a floating filter with the given field name exists |
 | `assertMissingFloatingFilter(string $field)` | Assert no floating filter with the given field name exists |
+| `assertColumns(array $columns)` | Assert the grid's columns are exactly these, in this order. A list names the fields; a map of field ⇒ header names each header too |
+| `assertColumnMeta(string $field, array $meta)` | Assert the column's meta holds these keys and values, as the schema endpoint sends them (a chip's severities as their values) |
+| `assertDefaultSorts(array $sorts)` | Assert the grid's default sorts are exactly these, in this order, as field ⇒ `'asc'`, `'desc'` or a `SortOperator`. A default sort the grid declares by an unprefixed field, which the data endpoint ignores, fails |
+
+```php
+it('names its columns, chips and default sorts', function () {
+    dataGrid(PersonDataGrid::class)
+        ->assertColumns(['Id' => 'Id', 'Name' => 'Name', 'Email' => 'Email', 'Install role' => 'Install role', 'Added' => 'Added'])
+        ->assertColumnMeta('Install role', [
+            'severity' => ['admin' => 'primary', 'member' => 'secondary'],
+            'default_severity' => 'secondary',
+        ])
+        ->assertDefaultSorts(['Added' => 'desc', 'Id' => 'desc']);
+});
+```
 
 #### Data assertions
 

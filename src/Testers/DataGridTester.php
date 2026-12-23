@@ -8,8 +8,11 @@ use Closure;
 use Dashworthy\PestPluginVisualizations\Concerns\AssertsVisualizationEndpoints;
 use Dashworthy\PestPluginVisualizations\Concerns\ResolvesVisualizableFields;
 use Dashworthy\Visualizations\Contracts\VisualizationContract;
+use Dashworthy\Visualizations\Data\SortData;
 use Dashworthy\Visualizations\Data\VisualizationData;
+use Dashworthy\Visualizations\DataGrids\Abstracts\Column;
 use Dashworthy\Visualizations\DataGrids\Abstracts\DataGrid;
+use Dashworthy\Visualizations\Enums\SortOperator;
 use Dashworthy\Visualizations\Query\GenerateVisualizationQuery;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Collection;
@@ -57,6 +60,82 @@ final class DataGridTester
     public function assertColumnCount(int $count): static
     {
         expect($this->dataGrid->getColumns())->toHaveCount($count);
+
+        return $this;
+    }
+
+    /**
+     * The grid's columns are exactly these, in this order, as its schema sends them.
+     *
+     * A list names each column's field; a map names each field's header as well. Fields may be friendly ('Name') or
+     * prefixed ('column_Name'). Compared as toBe() compares, so a column added, dropped, moved or renamed fails.
+     *
+     * @param  array<array-key, string>  $columns
+     */
+    public function assertColumns(array $columns): static
+    {
+        $declared = $this->dataGrid->getColumns();
+
+        if (array_is_list($columns)) {
+            expect($declared->map(fn (Column $column): string => $column->getField())->values()->all())
+                ->toBe(array_map(fn (string $field): string => $this->resolveField($declared, $field), $columns));
+
+            return $this;
+        }
+
+        $expected = [];
+
+        foreach ($columns as $field => $header) {
+            $expected[$this->resolveField($declared, (string) $field)] = $header;
+        }
+
+        expect($declared->mapWithKeys(fn (Column $column): array => [$column->getField() => $column->getHeader()])->all())
+            ->toBe($expected);
+
+        return $this;
+    }
+
+    /**
+     * The column's meta holds these keys and values, as the schema endpoint sends them.
+     *
+     * The meta is serialised to JSON first, so a chip's Severity enums are compared as the values the page receives.
+     * Compared key by key as toMatchArray() compares, so the meta may hold more.
+     *
+     * @param  array<string, mixed>  $meta
+     */
+    public function assertColumnMeta(string $field, array $meta): static
+    {
+        $sent = json_decode(json_encode($this->findColumn($field)['meta'], JSON_THROW_ON_ERROR), true, 512, JSON_THROW_ON_ERROR);
+
+        expect($sent)->toMatchArray($meta);
+
+        return $this;
+    }
+
+    /**
+     * The grid's default sorts, which its schema sends and its page applies to the first data request, are exactly
+     * these, in this order: each field with 'asc', 'desc' or a SortOperator.
+     *
+     * The expected fields may be friendly or prefixed. The grid's are compared as it declares them, because the data
+     * endpoint matches a sort only against prefixed fields: a default sort declared as 'Name' sorts nothing, and fails.
+     *
+     * @param  array<string, SortOperator|string>  $sorts
+     */
+    public function assertDefaultSorts(array $sorts): static
+    {
+        $visualizables = $this->dataGrid->getVisualizables();
+        $expected = [];
+
+        foreach ($sorts as $field => $direction) {
+            $expected[] = [$this->resolveField($visualizables, (string) $field) => $direction instanceof SortOperator ? $direction->value : $direction];
+        }
+
+        $declared = $this->dataGrid->getDefaultSorts()
+            ->map(fn (SortData $sort): array => [$sort->field => $sort->sortOperator->value])
+            ->values()
+            ->all();
+
+        expect($declared)->toBe($expected);
 
         return $this;
     }
