@@ -8,20 +8,12 @@ use Closure;
 use Dashworthy\PestPluginVisualizations\Concerns\AssertsVisualizationEndpoints;
 use Dashworthy\PestPluginVisualizations\Concerns\ResolvesVisualizableFields;
 use Dashworthy\Visualizations\Contracts\VisualizationContract;
-use Dashworthy\Visualizations\Data\FilterSetData;
-use Dashworthy\Visualizations\Data\SortData;
 use Dashworthy\Visualizations\Data\VisualizationData;
-use Dashworthy\Visualizations\DataGrids\Abstracts\Column;
 use Dashworthy\Visualizations\DataGrids\Abstracts\DataGrid;
-use Dashworthy\Visualizations\Enums\FilterOperator;
-use Dashworthy\Visualizations\Enums\FilterSetOperator;
-use Dashworthy\Visualizations\Enums\SortOperator;
 use Dashworthy\Visualizations\Query\GenerateVisualizationQuery;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
-use PHPUnit\Framework\Assert;
-use PHPUnit\Framework\AssertionFailedError;
 
 final class DataGridTester
 {
@@ -31,23 +23,6 @@ final class DataGridTester
     private DataGrid $dataGrid;
 
     private VisualizationData $visualizationData;
-
-    /**
-     * Whether the current context sorts by the grid's own default sorts.
-     */
-    private bool $withDefaultSorts = false;
-
-    /**
-     * The page the row assertions see, or null for every row.
-     *
-     * @var array{page: int, per_page: int}|null
-     */
-    private ?array $page = null;
-
-    /**
-     * Whether the row assertions read the data endpoint rather than run the grid's query here.
-     */
-    private bool $throughDataEndpoint = false;
 
     public function __construct(string $class)
     {
@@ -82,82 +57,6 @@ final class DataGridTester
     public function assertColumnCount(int $count): static
     {
         expect($this->dataGrid->getColumns())->toHaveCount($count);
-
-        return $this;
-    }
-
-    /**
-     * The grid's columns are exactly these, in this order, as its schema sends them.
-     *
-     * A list names each column's field; a map names each field's header as well. Fields may be friendly ('Name') or
-     * prefixed ('column_Name'). Compared as toBe() compares, so a column added, dropped, moved or renamed fails.
-     *
-     * @param  array<array-key, string>  $columns
-     */
-    public function assertColumns(array $columns): static
-    {
-        $declared = $this->dataGrid->getColumns();
-
-        if (array_is_list($columns)) {
-            expect($declared->map(fn (Column $column): string => $column->getField())->values()->all())
-                ->toBe(array_map(fn (string $field): string => $this->resolveField($declared, $field), $columns));
-
-            return $this;
-        }
-
-        $expected = [];
-
-        foreach ($columns as $field => $header) {
-            $expected[$this->resolveField($declared, (string) $field)] = $header;
-        }
-
-        expect($declared->mapWithKeys(fn (Column $column): array => [$column->getField() => $column->getHeader()])->all())
-            ->toBe($expected);
-
-        return $this;
-    }
-
-    /**
-     * The column's meta holds these keys and values, as the schema endpoint sends them.
-     *
-     * The meta is serialised to JSON first, so a chip's Severity enums are compared as the values the page receives.
-     * Compared key by key as toMatchArray() compares, so the meta may hold more.
-     *
-     * @param  array<string, mixed>  $meta
-     */
-    public function assertColumnMeta(string $field, array $meta): static
-    {
-        $sent = json_decode(json_encode($this->findColumn($field)['meta'], JSON_THROW_ON_ERROR), true, 512, JSON_THROW_ON_ERROR);
-
-        expect($sent)->toMatchArray($meta);
-
-        return $this;
-    }
-
-    /**
-     * The grid's default sorts, which its schema sends and its page applies to the first data request, are exactly
-     * these, in this order: each field with 'asc', 'desc' or a SortOperator.
-     *
-     * The expected fields may be friendly or prefixed. The grid's are compared as it declares them, because the data
-     * endpoint matches a sort only against prefixed fields: a default sort declared as 'Name' sorts nothing, and fails.
-     *
-     * @param  array<string, SortOperator|string>  $sorts
-     */
-    public function assertDefaultSorts(array $sorts): static
-    {
-        $visualizables = $this->dataGrid->getVisualizables();
-        $expected = [];
-
-        foreach ($sorts as $field => $direction) {
-            $expected[] = [$this->resolveField($visualizables, (string) $field) => $direction instanceof SortOperator ? $direction->value : $direction];
-        }
-
-        $declared = $this->dataGrid->getDefaultSorts()
-            ->map(fn (SortData $sort): array => [$sort->field => $sort->sortOperator->value])
-            ->values()
-            ->all();
-
-        expect($declared)->toBe($expected);
 
         return $this;
     }
@@ -248,7 +147,7 @@ final class DataGridTester
 
     public function usingFilterSets(Closure $configure): static
     {
-        $this->startContext();
+        $this->visualizationData = new VisualizationData;
         $configure($this->visualizationData);
 
         return $this;
@@ -256,136 +155,31 @@ final class DataGridTester
 
     public function usingSorts(Closure $configure): static
     {
-        $this->startContext();
+        $this->visualizationData = new VisualizationData;
         $configure($this->visualizationData);
-
-        return $this;
-    }
-
-    /**
-     * Sort the rows by the grid's own default sorts, as its page sends them with its first data request.
-     *
-     * They are sent as the grid declares them, not resolved from friendly names as usingSorts() is: the data endpoint
-     * ignores a sort on an unprefixed field, so the row assertions must too. They replace the current context's sorts
-     * and keep its filter sets, so call this after usingFilterSets().
-     */
-    public function usingDefaultSorts(): static
-    {
-        $this->withDefaultSorts = true;
-
-        return $this;
-    }
-
-    /**
-     * Only the rows of one page, as the data endpoint pages them, so a sort that does not order every row is seen as
-     * rows repeated or skipped across pages. Kept until changed, or until usingFilterSets() or usingSorts() starts a
-     * new context.
-     */
-    public function usingPage(int $page, int $perPage): static
-    {
-        $this->page = ['page' => $page, 'per_page' => $perPage];
-
-        return $this;
-    }
-
-    /**
-     * Read the rows from the grid's data endpoint instead of running its query here.
-     *
-     * The query alone cannot see what a request to the grid's route carries: the parameters the route binds, its
-     * middleware and the signed-in user. A grid scoped to its route's parent, such as projects/{project}, can only run
-     * there. Each row assertion then posts the current filter sets, sorts and page, with actingAs(), withSession() and
-     * withRouteParameters(), fails unless the endpoint answers 200, and sees the rows the page does, as JSON decodes
-     * them. Without usingPage() the endpoint's own page size applies.
-     */
-    public function usingDataEndpoint(): static
-    {
-        $this->throughDataEndpoint = true;
 
         return $this;
     }
 
     public function assertRowCount(int $expected): static
     {
-        expect($this->rowCount())->toBe($expected);
+        $count = DB::table($this->buildQuery(), 'sub')->count();
+        expect($count)->toBe($expected);
 
         return $this;
     }
 
     public function assertNoResults(): static
     {
-        expect($this->rowCount())->toBe(0);
-
-        return $this;
-    }
-
-    /**
-     * The values of one column across the rows, in row order, are exactly these.
-     *
-     * Compared as toBe() compares, so a null is not '' and a 0 is not a null, where assertRowMatches() compares
-     * loosely. A value stands for each row, so the list states the row count too.
-     *
-     * @param  list<mixed>  $values
-     */
-    public function assertColumnValues(string $field, array $values): static
-    {
-        $column = $this->findByField($this->dataGrid->getColumns(), $field);
-
-        if (! $column instanceof Column) {
-            Assert::fail("Column [{$field}] was not found in the DataGrid schema.");
-        }
-
-        $key = $column->getField();
-
-        $actual = $this->rows()
-            ->map(fn (array $row): mixed => array_key_exists($key, $row) ? $row[$key] : Assert::fail("Column [{$field}] is not in the rows."))
-            ->all();
-
-        expect($actual)->toBe($values, "The values of column [{$field}], in row order, differ.");
-
-        return $this;
-    }
-
-    /**
-     * Every filter the grid takes answers: for each column and floating filter, and each FilterOperator, the data
-     * endpoint is posted that one filter and must answer 200.
-     *
-     * The page offers a filter by its field and operator alone, so a column whose SQL breaks under one operator, or an
-     * operator the application cannot handle, is found here rather than by a user. in and notIn are sent $listValue,
-     * by default a null and $value, because a null in the list matches the rows with no value and has its own SQL.
-     *
-     * @param  list<mixed>|null  $listValue
-     */
-    public function assertFiltersServed(mixed $value = '1', ?array $listValue = null): static
-    {
-        $listValue ??= [null, $value];
-
-        foreach ($this->dataGrid->getVisualizables() as $visualizable) {
-            foreach (FilterOperator::cases() as $operator) {
-                $response = $this->postToEndpoint($this->dataRouteName(), [
-                    'filter_sets' => [[
-                        'filter_set_operator' => FilterSetOperator::AND->value,
-                        'filters' => [[
-                            'field' => $visualizable->getField(),
-                            'filter_operator' => $operator->value,
-                            'value' => in_array($operator, [FilterOperator::IN, FilterOperator::NOT_IN], true) ? $listValue : $value,
-                        ]],
-                    ]],
-                ]);
-
-                try {
-                    $response->assertOk();
-                } catch (AssertionFailedError $failure) {
-                    Assert::fail("Filtering [{$visualizable->getField()}] with [{$operator->value}]: {$failure->getMessage()}");
-                }
-            }
-        }
+        $count = DB::table($this->buildQuery(), 'sub')->count();
+        expect($count)->toBe(0);
 
         return $this;
     }
 
     public function assertRowMatches(array $expected): static
     {
-        $results = $this->rows();
+        $results = $this->runQuery();
         $expected = $this->resolveExpectedRow($expected, $this->dataGrid->getVisualizables());
         $filtered = $results;
 
@@ -409,7 +203,7 @@ final class DataGridTester
 
     public function assertRowMissing(array $expected): static
     {
-        $results = $this->rows();
+        $results = $this->runQuery();
         $expected = $this->resolveExpectedRow($expected, $this->dataGrid->getVisualizables());
         $filtered = $results;
 
@@ -431,84 +225,16 @@ final class DataGridTester
         return $this;
     }
 
-    /**
-     * A new context: no filter sets, no sorts, every row.
-     */
-    private function startContext(): void
-    {
-        $this->visualizationData = new VisualizationData;
-        $this->withDefaultSorts = false;
-        $this->page = null;
-    }
-
-    /**
-     * The current context's filter sets and sorts, their friendly fields resolved to the prefixed ones the query
-     * matches, with the grid's default sorts, as declared, in place of the sorts when usingDefaultSorts() asked.
-     */
-    private function contextData(): VisualizationData
-    {
-        $this->resolveVisualizationData($this->visualizationData, $this->dataGrid->getVisualizables());
-
-        if (! $this->withDefaultSorts) {
-            return $this->visualizationData;
-        }
-
-        $data = clone $this->visualizationData;
-        $data->sorts = $this->dataGrid->getDefaultSorts();
-
-        return $data;
-    }
-
     private function buildQuery(): Builder
     {
-        $query = GenerateVisualizationQuery::make()->handle(
+        $visualizables = $this->dataGrid->getVisualizables();
+        $this->resolveVisualizationData($this->visualizationData, $visualizables);
+
+        return GenerateVisualizationQuery::make()->handle(
             $this->dataGrid->getQuery(),
-            $this->dataGrid->getVisualizables(),
-            $this->contextData()
+            $visualizables,
+            $this->visualizationData
         );
-
-        return $this->page === null ? $query : $query->forPage($this->page['page'], $this->page['per_page']);
-    }
-
-    /**
-     * The rows the row assertions see, keyed by prefixed field.
-     *
-     * @return Collection<int, array<string, mixed>>
-     */
-    private function rows(): Collection
-    {
-        return $this->throughDataEndpoint ? $this->endpointRows() : $this->runQuery();
-    }
-
-    /**
-     * The statement's rows, counted without hydrating, or the rows the data endpoint returns.
-     */
-    private function rowCount(): int
-    {
-        return $this->throughDataEndpoint
-            ? $this->endpointRows()->count()
-            : DB::table($this->buildQuery(), 'sub')->count();
-    }
-
-    /**
-     * The rows the data endpoint returns for the current context, after it answers 200.
-     *
-     * @return Collection<int, array<string, mixed>>
-     */
-    private function endpointRows(): Collection
-    {
-        $data = $this->contextData();
-
-        $response = $this->postToEndpoint($this->dataRouteName(), [
-            'filter_sets' => $data->filterSets->map(fn (FilterSetData $filterSet): array => $filterSet->toArray())->values()->all(),
-            'sorts' => $data->sorts->map(fn (SortData $sort): array => $sort->toArray())->values()->all(),
-            ...$this->page ?? [],
-        ])->assertOk();
-
-        /** @var list<array<string, mixed>> $rows */
-        $rows = $response->json('data');
-
-        return collect($rows);
     }
 
     /**
