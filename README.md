@@ -12,6 +12,13 @@ A [Pest](https://pestphp.com) plugin for testing [Dashworthy Visualizations](htt
 composer require dashworthy/pest-plugin-visualizations --dev
 ```
 
+| Requirement | Version |
+|---|---|
+| PHP | 8.4 or later |
+| Pest | 4 or 5 |
+| Laravel | 13, as dashworthy/visualizations 1.x requires |
+| dashworthy/visualizations | 1.x |
+
 ## Usage
 
 The plugin exposes three namespaced functions — `dataGrid()`, `chart()`, and `metric()` — that each return a fluent tester. All assertion methods are chainable and return the tester instance.
